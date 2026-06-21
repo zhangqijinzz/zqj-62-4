@@ -6,7 +6,8 @@ import PageWrapper from '@/components/PageWrapper'
 import Tape from '@/components/Tape'
 import { useAppStore } from '@/store/useAppStore'
 import { identityFragments } from '@/data/identityFragments'
-import type { FragmentCategory } from '@/types'
+import { getRoleConfig } from '@/data/roleConfig'
+import type { FragmentCategory, UserRole } from '@/types'
 
 const categoryConfig: Record<FragmentCategory, { color: string; bgColor: string; label: string }> = {
   教育: { color: 'bg-neon-orange', bgColor: 'bg-neon-orange/15', label: '📚 教育' },
@@ -15,6 +16,13 @@ const categoryConfig: Record<FragmentCategory, { color: string; bgColor: string;
   兴趣: { color: 'bg-alley-green text-white', bgColor: 'bg-alley-green/15', label: '🎨 兴趣' },
   友情: { color: 'bg-yellow-400', bgColor: 'bg-yellow-400/15', label: '🤝 友情' },
   挑战: { color: 'bg-earth-brown text-white', bgColor: 'bg-earth-brown/15', label: '💪 挑战' },
+}
+
+function getCardTitle(role?: UserRole): string {
+  if (role === '本地邻里') return '老街坊身份卡'
+  if (role === '城市访客') return '访客探索卡'
+  if (role === '志愿者') return '陪伴记录卡'
+  return '流动少年身份卡'
 }
 
 export default function IdentityPage() {
@@ -28,11 +36,28 @@ export default function IdentityPage() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const addIdentityCard = useAppStore((state) => state.addIdentityCard)
   const identityCards = useAppStore((state) => state.identityCards)
+  const currentRole = useAppStore((state) => state.currentRole)
+  const roleConfig = getRoleConfig(currentRole)
 
-  const filteredFragments = useMemo(() => {
-    if (activeCategory === 'all') return identityFragments
-    return identityFragments.filter((f) => f.category === activeCategory)
-  }, [activeCategory])
+  const sortedAndFilteredFragments = useMemo(() => {
+    let frags = [...identityFragments]
+    frags.sort((a, b) => {
+      const wa = a.roleWeights?.[currentRole] ?? 1
+      const wb = b.roleWeights?.[currentRole] ?? 1
+      if (wb !== wa) return wb - wa
+      return 0
+    })
+    if (activeCategory !== 'all') {
+      frags = frags.filter((f) => f.category === activeCategory)
+    }
+    return frags
+  }, [activeCategory, currentRole])
+
+  const sortedCategories = useMemo(() => {
+    const cats = Object.keys(categoryConfig) as FragmentCategory[]
+    const recCats = roleConfig.recommendedCategories
+    return cats.sort((a, b) => recCats.indexOf(a) - recCats.indexOf(b))
+  }, [roleConfig])
 
   const toggleFragment = (id: string) => {
     setSelectedIds((prev) =>
@@ -47,9 +72,10 @@ export default function IdentityPage() {
     const card = {
       id: `card-${Date.now()}`,
       selectedFragments: selectedIds,
-      nickname: nickname || '流动少年',
+      nickname: nickname || roleConfig.role,
       personalQuote: quote || '我的故事，还在继续书写中...',
       createdAt: Date.now(),
+      ownerRole: currentRole,
     }
     addIdentityCard(card)
     setShowCard(true)
@@ -62,6 +88,8 @@ export default function IdentityPage() {
     setShowCard(false)
     setSaveSuccess(false)
   }
+
+  const cardTitle = getCardTitle(currentRole)
 
   const drawIdentityCard = useCallback(() => {
     const canvas = canvasRef.current
@@ -77,7 +105,7 @@ export default function IdentityPage() {
 
     const bgColor = '#F4E4C1'
     const cardBg = '#FFFFFF'
-    const accentColor = '#E85D2B'
+    const accentColor = currentRole === '本地邻里' ? '#1B4332' : currentRole === '城市访客' ? '#4ECDC4' : currentRole === '志愿者' ? '#FF6B9D' : '#E85D2B'
     const pinkColor = '#FF6B9D'
     const inkColor = '#1A1A1A'
 
@@ -129,7 +157,7 @@ export default function IdentityPage() {
     ctx.fillText('🪪', w / 2, cardY + 70)
 
     ctx.font = 'bold 28px "ZCOOL KuaiLe", sans-serif'
-    ctx.fillText('流动少年身份卡', w / 2, cardY + 110)
+    ctx.fillText(cardTitle, w / 2, cardY + 110)
 
     ctx.font = '12px "Noto Sans SC", sans-serif'
     ctx.fillStyle = 'rgba(26, 26, 26, 0.5)'
@@ -154,7 +182,7 @@ export default function IdentityPage() {
 
     ctx.font = '40px sans-serif'
     ctx.textAlign = 'center'
-    ctx.fillText('🧑', avatarX + avatarSize / 2, avatarY + 55)
+    ctx.fillText(roleConfig.avatarSuggestion, avatarX + avatarSize / 2, avatarY + 55)
 
     const nameX = avatarX + avatarSize + 25
     ctx.font = '12px "Noto Sans SC", sans-serif'
@@ -164,7 +192,7 @@ export default function IdentityPage() {
 
     ctx.font = 'bold 24px "ZCOOL KuaiLe", sans-serif'
     ctx.fillStyle = inkColor
-    ctx.fillText(nickname || '流动少年', nameX, infoBoxY + 80)
+    ctx.fillText(nickname || roleConfig.role, nameX, infoBoxY + 80)
 
     ctx.beginPath()
     ctx.moveTo(cardX + 30, infoBoxY + 100)
@@ -195,9 +223,9 @@ export default function IdentityPage() {
 
     const quoteBoxY = infoBoxY + infoBoxH + 20
     const quoteBoxH = 110
-    ctx.fillStyle = 'rgba(232, 93, 43, 0.08)'
+    ctx.fillStyle = accentColor + '14'
     ctx.fillRect(cardX + 30, quoteBoxY, cardW - 60, quoteBoxH)
-    ctx.strokeStyle = 'rgba(232, 93, 43, 0.3)'
+    ctx.strokeStyle = accentColor + '4D'
     ctx.lineWidth = 2
     ctx.setLineDash([6, 4])
     ctx.strokeRect(cardX + 30, quoteBoxY, cardW - 60, quoteBoxH)
@@ -257,7 +285,7 @@ export default function IdentityPage() {
     ctx.fillText('街头博物', 0, -5)
     ctx.fillText('馆认证', 0, 10)
     ctx.restore()
-  }, [nickname, quote, selectedFragments])
+  }, [nickname, quote, selectedFragments, currentRole, roleConfig, cardTitle])
 
   const handleSaveImage = useCallback(async () => {
     if (isSaving) return
@@ -272,7 +300,7 @@ export default function IdentityPage() {
 
       const dataUrl = canvas.toDataURL('image/png')
       const link = document.createElement('a')
-      link.download = `流动少年身份卡_${nickname || '匿名'}_${Date.now()}.png`
+      link.download = `${cardTitle}_${nickname || '匿名'}_${Date.now()}.png`
       link.href = dataUrl
       document.body.appendChild(link)
       link.click()
@@ -285,7 +313,7 @@ export default function IdentityPage() {
     } finally {
       setIsSaving(false)
     }
-  }, [drawIdentityCard, isSaving, nickname])
+  }, [drawIdentityCard, isSaving, nickname, cardTitle])
 
   const categoryStats = useMemo(() => {
     const stats: Record<string, number> = {}
@@ -294,6 +322,11 @@ export default function IdentityPage() {
     }
     return stats
   }, [selectedFragments])
+
+  const recommendedBadge = (cat: FragmentCategory) => {
+    const idx = roleConfig.recommendedCategories.indexOf(cat)
+    return idx === 0 || idx === 1
+  }
 
   return (
     <PageWrapper>
@@ -306,7 +339,13 @@ export default function IdentityPage() {
           🧩 身份拼图
         </h1>
         <p className="text-ink-black/60 max-w-lg mx-auto">
-          选择属于你的经历碎片，拼出独一无二的"流动少年身份卡"
+          {roleConfig.role === '志愿者'
+            ? '选择触动你的经历碎片，为你陪伴的孩子们生成一张特别的陪伴记录卡'
+            : roleConfig.role === '本地邻里'
+              ? '回望你的人生经历，拼出属于老街坊的专属身份卡'
+              : roleConfig.role === '城市访客'
+                ? '通过碎片选择你想探索的视角，生成你的访客探索卡'
+                : '选择属于你的经历碎片，拼出独一无二的流动少年身份卡'}
         </p>
         {identityCards.length > 0 && (
           <Link
@@ -333,18 +372,25 @@ export default function IdentityPage() {
             >
               全部 ({identityFragments.length})
             </motion.button>
-            {(Object.keys(categoryConfig) as FragmentCategory[]).map((cat) => {
+            {sortedCategories.map((cat) => {
               const count = identityFragments.filter((f) => f.category === cat).length
+              const isRecommended = recommendedBadge(cat)
               return (
                 <motion.button
                   key={cat}
                   className={`px-4 py-2 text-sm font-bold border-3 border-ink-black ${
                     activeCategory === cat ? categoryConfig[cat].color : 'bg-white'
-                  } ${activeCategory === cat && cat === ('兴趣' as FragmentCategory) ? 'text-white' : ''}`}
+                  } ${activeCategory === cat && (cat === '兴趣' || cat === '挑战') ? 'text-white' : ''} relative`}
                   style={{ boxShadow: '2px 2px 0 #1A1A1A' }}
                   onClick={() => setActiveCategory(cat)}
                   whileTap={{ scale: 0.95 }}
                 >
+                  {isRecommended && activeCategory !== cat && (
+                    <span className="absolute -top-2 -right-2 px-1.5 py-0.5 bg-neon-orange text-white text-[10px] border-2 border-ink-black"
+                      style={{ transform: 'rotate(6deg)' }}>
+                      推荐
+                    </span>
+                  )}
                   {categoryConfig[cat].label} ({count})
                 </motion.button>
               )
@@ -354,9 +400,11 @@ export default function IdentityPage() {
           <div className="relative bg-wall-cream/50 sticker-border p-4 max-h-[500px] overflow-y-auto">
             <Tape color="yellow" rotate={-4} width={70} className="top-0 left-6 z-10" />
             <div className="pt-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {filteredFragments.map((fragment, index) => {
+              {sortedAndFilteredFragments.map((fragment, index) => {
                 const isSelected = selectedIds.includes(fragment.id)
                 const cfg = categoryConfig[fragment.category]
+                const weight = fragment.roleWeights?.[currentRole] ?? 1
+                const isHot = weight >= 1.5
                 return (
                   <motion.button
                     key={fragment.id}
@@ -371,6 +419,12 @@ export default function IdentityPage() {
                     whileHover={{ y: isSelected ? 0 : -2, rotate: 0 }}
                     whileTap={{ scale: 0.95 }}
                   >
+                    {isHot && !isSelected && (
+                      <span className="absolute -top-1.5 -left-1.5 px-1 py-0 bg-neon-pink text-white text-[9px] font-bold border border-ink-black"
+                        style={{ transform: 'rotate(-8deg)' }}>
+                        🔥
+                      </span>
+                    )}
                     {isSelected && (
                       <motion.div
                         className="absolute -top-2 -right-2 w-6 h-6 bg-neon-orange border-2 border-ink-black rounded-full flex items-center justify-center text-white text-xs font-bold"
@@ -399,7 +453,7 @@ export default function IdentityPage() {
 
             {selectedIds.length < 5 && (
               <p className="text-sm text-neon-orange mb-3">
-                至少选择 5 个碎片才能生成身份卡哦～还差 {5 - selectedIds.length} 个
+                至少选择 5 个碎片才能生成{cardTitle}哦～还差 {5 - selectedIds.length} 个
               </p>
             )}
 
@@ -443,7 +497,7 @@ export default function IdentityPage() {
             )}
           </div>
 
-          <div className="relative bg-electric-teal/10 sticker-border p-5">
+          <div className={`relative ${roleConfig.primaryBgColor} sticker-border p-5`}>
             <Tape color="teal" rotate={3} width={55} className="top-0 right-4" />
             <div className="pt-2 space-y-3">
               <div>
@@ -452,7 +506,7 @@ export default function IdentityPage() {
                 </label>
                 <input
                   type="text"
-                  placeholder="给自己起个名字吧"
+                  placeholder={`例如：${roleConfig.role}阿明`}
                   value={nickname}
                   onChange={(e) => setNickname(e.target.value)}
                   className="w-full px-3 py-2 border-3 border-ink-black bg-white text-sm focus:outline-none focus:ring-2 focus:ring-neon-orange"
@@ -489,7 +543,7 @@ export default function IdentityPage() {
             <motion.button
               className={`flex-[2] inline-flex items-center justify-center gap-2 px-4 py-3 font-bold border-3 border-ink-black ${
                 selectedIds.length >= 5
-                  ? 'bg-neon-orange text-white sticker-btn'
+                  ? `${roleConfig.primaryColor} sticker-btn`
                   : 'bg-ink-black/20 text-ink-black/40 cursor-not-allowed'
               }`}
               style={{
@@ -501,7 +555,7 @@ export default function IdentityPage() {
               whileTap={selectedIds.length >= 5 ? { scale: 0.97 } : {}}
             >
               <Sparkles size={18} />
-              生成身份卡
+              生成{cardTitle}
             </motion.button>
           </div>
         </div>
@@ -527,14 +581,14 @@ export default function IdentityPage() {
               <Tape color="yellow" rotate={-6} width={90} className="top-0 left-1/2 -translate-x-1/2 z-20" />
 
               <div className="relative bg-wall-cream sticker-border p-6">
-                <div className="absolute top-4 right-4 px-3 py-1 bg-neon-orange text-white text-xs font-bold border-2 border-ink-black"
+                <div className={`absolute top-4 right-4 px-3 py-1 text-white text-xs font-bold border-2 border-ink-black ${roleConfig.primaryColor}`}
                   style={{ transform: 'rotate(5deg)', boxShadow: '2px 2px 0 #1A1A1A' }}>
                   OFFICIAL
                 </div>
 
                 <div className="text-center mb-4">
                   <div className="text-5xl mb-2">🪪</div>
-                  <h3 className="handwritten text-3xl text-ink-black">流动少年身份卡</h3>
+                  <h3 className="handwritten text-3xl text-ink-black">{cardTitle}</h3>
                   <p className="text-xs text-ink-black/50 mt-1">
                     ID: {String(Date.now()).slice(-8)}
                   </p>
@@ -543,12 +597,12 @@ export default function IdentityPage() {
                 <div className="bg-white border-3 border-ink-black p-4 mb-4">
                   <div className="flex items-center gap-4 mb-3">
                     <div className="w-16 h-16 bg-neon-pink border-3 border-ink-black flex items-center justify-center text-3xl">
-                      🧑
+                      {roleConfig.avatarSuggestion}
                     </div>
                     <div>
                       <p className="text-xs text-ink-black/50">昵称</p>
                       <p className="handwritten text-xl text-ink-black">
-                        {nickname || '流动少年'}
+                        {nickname || roleConfig.role}
                       </p>
                     </div>
                   </div>
@@ -581,11 +635,7 @@ export default function IdentityPage() {
 
               <div className="mt-4 flex gap-3 justify-center">
                 <motion.button
-                  className={`inline-flex items-center gap-2 px-5 py-2 font-bold border-3 border-ink-black ${
-                    saveSuccess
-                      ? 'bg-alley-green text-white'
-                      : 'bg-alley-green text-white'
-                  }`}
+                  className={`inline-flex items-center gap-2 px-5 py-2 font-bold border-3 border-ink-black bg-alley-green text-white`}
                   style={{ boxShadow: '3px 3px 0 #1A1A1A' }}
                   onClick={handleSaveImage}
                   disabled={isSaving}

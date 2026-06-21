@@ -1,9 +1,12 @@
+import { useMemo } from 'react'
 import { motion } from 'framer-motion'
 import PageWrapper from '@/components/PageWrapper'
 import FeatureCard from '@/components/FeatureCard'
 import { Camera, Package, PersonStanding, Puzzle } from 'lucide-react'
+import { useAppStore } from '@/store/useAppStore'
+import { getRoleConfig, sortFeaturesByRole } from '@/data/roleConfig'
 
-const features = [
+const baseFeatures = [
   {
     title: '街区扫描仪',
     subtitle: 'STREET SCANNER',
@@ -40,7 +43,7 @@ const features = [
   {
     title: '身份拼图',
     subtitle: 'IDENTITY PUZZLE',
-    description: '通过选择不同的成长经历碎片，生成个人"流动少年身份卡"，发现你我之间的群体共性。',
+    description: '通过选择不同的成长经历碎片，生成个人专属身份卡，发现你我之间的群体共性。',
     icon: Puzzle,
     color: 'bg-alley-green text-white',
     bgColor: 'bg-alley-green/15',
@@ -59,39 +62,51 @@ const showcaseItems = [
   { type: '时间线', title: '搬家史', emoji: '📦', rotate: 1, color: 'bg-electric-teal' },
 ]
 
+const heroBgDecos: Record<string, string[]> = {
+  '流动少年': ['🏘️', '🎨', '⚽', '📦'],
+  '本地邻里': ['🌳', '🥬', '🧺', '🍵'],
+  '城市访客': ['📷', '🧳', '🗺️', '✨'],
+  '志愿者': ['💚', '📚', '🤝', '☀️'],
+}
+
 export default function HomePage() {
+  const currentRole = useAppStore((state) => state.currentRole)
+  const roleConfig = getRoleConfig(currentRole)
+
+  const sortedFeatures = useMemo(
+    () => sortFeaturesByRole(baseFeatures, currentRole),
+    [currentRole],
+  )
+
+  const bgDecos = heroBgDecos[currentRole] ?? heroBgDecos['流动少年']
+
+  const titleColors = ['text-neon-orange', 'text-ink-black', 'text-alley-green', 'text-neon-pink']
+
   return (
     <PageWrapper>
       <section className="relative py-12 md:py-20 mb-16">
         <div className="absolute inset-0 overflow-hidden">
-          <motion.div
-            className="absolute -top-10 -left-10 text-8xl md:text-9xl opacity-10"
-            animate={{ rotate: [0, 10, 0] }}
-            transition={{ repeat: Infinity, duration: 20 }}
-          >
-            🏘️
-          </motion.div>
-          <motion.div
-            className="absolute top-20 right-0 text-6xl md:text-8xl opacity-10"
-            animate={{ rotate: [0, -8, 0] }}
-            transition={{ repeat: Infinity, duration: 15, delay: 2 }}
-          >
-            🎨
-          </motion.div>
-          <motion.div
-            className="absolute bottom-0 left-1/3 text-7xl md:text-8xl opacity-10"
-            animate={{ rotate: [0, 6, 0] }}
-            transition={{ repeat: Infinity, duration: 18, delay: 4 }}
-          >
-            ⚽
-          </motion.div>
-          <motion.div
-            className="absolute bottom-10 right-10 text-5xl md:text-7xl opacity-10"
-            animate={{ rotate: [0, -12, 0] }}
-            transition={{ repeat: Infinity, duration: 22, delay: 1 }}
-          >
-            📦
-          </motion.div>
+          {bgDecos.map((emoji, i) => (
+            <motion.div
+              key={i}
+              className="absolute text-5xl md:text-7xl opacity-10"
+              style={{
+                top: i % 2 === 0 ? `${-5 + i * 8}%` : `${20 + i * 15}%`,
+                left: i < 2 ? `${-2 + i * 5}%` : `${45 + (i - 2) * 20}%`,
+                right: i >= 3 ? `${0}%` : undefined,
+                bottom: i === 3 ? `${5}%` : undefined,
+              }}
+              animate={{ rotate: [0, (i % 2 === 0 ? 1 : -1) * (5 + i * 2), 0] }}
+              transition={{
+                repeat: Infinity,
+                duration: 15 + i * 4,
+                delay: i * 1.5,
+                ease: 'easeInOut',
+              }}
+            >
+              {emoji}
+            </motion.div>
+          ))}
         </div>
 
         <div className="relative z-10 text-center">
@@ -101,9 +116,11 @@ export default function HomePage() {
             animate={{ scale: 1, rotate: -3 }}
             transition={{ type: 'spring', stiffness: 200, delay: 0.1 }}
           >
-            <span className="inline-block px-5 py-2 bg-neon-pink border-3 border-ink-black text-ink-black font-bold"
-              style={{ boxShadow: '4px 4px 0 #1A1A1A' }}>
-              ✨ 献给在城市边缘长大的你
+            <span
+              className={`inline-block px-5 py-2 ${roleConfig.primaryColor} border-3 border-ink-black font-bold`}
+              style={{ boxShadow: '4px 4px 0 #1A1A1A' }}
+            >
+              {roleConfig.heroBadge}
             </span>
           </motion.div>
 
@@ -113,11 +130,16 @@ export default function HomePage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.2, duration: 0.6 }}
           >
-            <span className="inline-block text-neon-orange">城中村</span>
-            <span className="inline-block mx-2">少年</span>
-            <br className="md:hidden" />
-            <span className="inline-block text-alley-green">街头</span>
-            <span className="inline-block text-neon-pink">博物馆</span>
+            {roleConfig.heroTitle.map((word, i) => (
+              <span
+                key={i}
+                className={`inline-block ${i % 2 === 1 ? '' : i === 0 ? titleColors[0] : i === 2 ? titleColors[2] : titleColors[3]} ${
+                  i < roleConfig.heroTitle.length - 1 ? (i === 1 ? ' mx-2' : ' mr-2') : ''
+                }`}
+              >
+                {word}
+              </span>
+            ))}
           </motion.h1>
 
           <motion.p
@@ -126,9 +148,7 @@ export default function HomePage() {
             animate={{ opacity: 1 }}
             transition={{ delay: 0.5 }}
           >
-            在这里，每一块招牌都有故事，每一次搬家都是成长，
-            <br className="hidden md:block" />
-            每一条小巷都是属于你的专属记忆。
+            {roleConfig.heroSubtitle}
           </motion.p>
 
           <motion.div
@@ -139,7 +159,7 @@ export default function HomePage() {
           >
             <motion.a
               href="#features"
-              className="sticker-btn bg-neon-orange text-white"
+              className={`sticker-btn ${roleConfig.primaryColor}`}
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
             >
@@ -159,12 +179,14 @@ export default function HomePage() {
           <h2 className="handwritten text-4xl md:text-5xl text-ink-black mb-3">
             四大主题体验
           </h2>
-          <p className="text-ink-black/60">选择一个感兴趣的入口，开始你的街头博物馆之旅</p>
+          <p className="text-ink-black/60">
+            选择一个感兴趣的入口，开始属于{roleConfig.role === '流动少年' ? '你的' : '这片街区的'}街头博物馆之旅
+          </p>
         </motion.div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-10">
-          {features.map((feature) => (
-            <FeatureCard key={feature.path} {...feature} />
+          {sortedFeatures.map((feature, index) => (
+            <FeatureCard key={feature.path} {...feature} delay={0.15 + index * 0.08} />
           ))}
         </div>
       </section>
@@ -179,7 +201,15 @@ export default function HomePage() {
           <h2 className="handwritten text-4xl md:text-5xl text-ink-black mb-3">
             创作展示墙
           </h2>
-          <p className="text-ink-black/60">看看其他少年们在这里留下了什么</p>
+          <p className="text-ink-black/60">
+            {roleConfig.role === '志愿者'
+              ? '看看大家记录下了哪些温暖的故事'
+              : roleConfig.role === '本地邻里'
+                ? '看看街坊邻居们都留下了什么回忆'
+                : roleConfig.role === '城市访客'
+                  ? '看看别人镜头下的城中村是什么样子'
+                  : '看看其他少年们在这里留下了什么'}
+          </p>
         </motion.div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-6 gap-4 md:gap-6">
@@ -215,7 +245,7 @@ export default function HomePage() {
 
       <section className="mb-8">
         <motion.div
-          className="relative bg-alley-green sticker-border p-8 md:p-12 text-center overflow-hidden"
+          className={`relative ${roleConfig.primaryBgColor} sticker-border p-8 md:p-12 text-center overflow-hidden`}
           initial={{ opacity: 0, y: 40 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
@@ -236,13 +266,23 @@ export default function HomePage() {
             🌟
           </motion.div>
 
-          <h3 className="handwritten text-3xl md:text-5xl text-white mb-4">
-            你的故事，值得被看见
+          <h3 className="handwritten text-3xl md:text-5xl text-ink-black mb-4">
+            {roleConfig.role === '志愿者'
+              ? '每一个故事，都值得被记录'
+              : roleConfig.role === '本地邻里'
+                ? '你的日常，就是最珍贵的历史'
+                : roleConfig.role === '城市访客'
+                  ? '每一次探索，都是新的发现'
+                  : '你的故事，值得被看见'}
           </h3>
-          <p className="text-white/80 text-lg md:text-xl max-w-2xl mx-auto">
-            在城中村长大，不是一种标签，而是一份独一无二的经历。
-            <br />
-            你的每一段记忆，都是这座城市最生动的注脚。
+          <p className="text-ink-black/80 text-lg md:text-xl max-w-2xl mx-auto leading-relaxed">
+            {roleConfig.role === '志愿者'
+              ? <>在这里，你可以记录下孩子们的笑容、街坊的热情、每一个让你感动的瞬间。<br />这些故事，将成为连接更多人的桥梁。</>
+              : roleConfig.role === '本地邻里'
+                ? <>在这里生活了几十年的你，见证了太多变迁。<br />每一个熟悉的角落、每一位老邻居，都是这个社区最鲜活的注脚。</>
+                : roleConfig.role === '城市访客'
+                  ? <>每拐进一条新的巷子，就像打开一本全新的故事书。<br />用你的镜头和文字，记录下属于城中村的独特温度。</>
+                  : <>在城中村长大，不是一种标签，而是一份独一无二的经历。<br />你的每一段记忆，都是这座城市最生动的注脚。</>}
           </p>
         </motion.div>
       </section>

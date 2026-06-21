@@ -1,3 +1,5 @@
+export type UserRole = '流动少年' | '本地邻里' | '城市访客' | '志愿者'
+
 export type StreetCategory = '招牌' | '涂鸦' | '小广告' | '方言标语' | '其他'
 
 export interface StreetElement {
@@ -6,6 +8,7 @@ export interface StreetElement {
   keywords: string[]
   templateTitle: string
   templateStory: string
+  roleStories?: Partial<Record<UserRole, string>>
 }
 
 export interface StreetArchive {
@@ -16,6 +19,7 @@ export interface StreetArchive {
   story: string
   elements: { label: string; x: number; y: number }[]
   createdAt: number
+  ownerRole?: UserRole
 }
 
 export type ItemCategory = '家具' | '衣物' | '文具' | '玩具' | '纪念品' | '厨房用品'
@@ -74,6 +78,7 @@ export interface IdentityFragment {
   category: FragmentCategory
   content: string
   emoji: string
+  roleWeights?: Partial<Record<UserRole, number>>
 }
 
 export interface IdentityCard {
@@ -82,9 +87,11 @@ export interface IdentityCard {
   nickname: string
   personalQuote: string
   createdAt: number
+  ownerRole?: UserRole
 }
 
 export interface UserProfile {
   nickname: string
   avatar: string
+  role?: UserRole
 }

@@ -6,6 +6,7 @@ import PageWrapper from '@/components/PageWrapper'
 import Tape from '@/components/Tape'
 import { useAppStore } from '@/store/useAppStore'
 import { streetElements } from '@/data/streetElements'
+import { getRoleConfig } from '@/data/roleConfig'
 import type { StreetArchive, StreetCategory } from '@/types'
 
 const categoryColors: Record<StreetCategory, string> = {
@@ -30,6 +31,8 @@ export default function ScannerPage() {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const addArchive = useAppStore((state) => state.addArchive)
   const archives = useAppStore((state) => state.archives)
+  const currentRole = useAppStore((state) => state.currentRole)
+  const roleConfig = getRoleConfig(currentRole)
 
   const handleImageSelect = useCallback((url: string) => {
     setImageUrl(url)
@@ -44,20 +47,24 @@ export default function ScannerPage() {
         { label: '小字标语', x: 10 + Math.random() * 20, y: 60 + Math.random() * 20 },
       ]
 
+      const roleStory = randomElement.roleStories?.[currentRole]
+      const finalStory = roleStory ?? randomElement.templateStory
+
       const result: StreetArchive = {
         id: `archive-${Date.now()}`,
         imageUrl: url,
         title: randomElement.templateTitle,
         category: randomElement.category,
-        story: randomElement.templateStory,
+        story: finalStory,
         elements,
         createdAt: Date.now(),
+        ownerRole: currentRole,
       }
 
       setScanResult(result)
       setIsScanning(false)
     }, 2500)
-  }, [])
+  }, [currentRole])
 
   const handleFileUpload = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -95,7 +102,13 @@ export default function ScannerPage() {
           📸 街区扫描仪
         </h1>
         <p className="text-ink-black/60 max-w-lg mx-auto">
-          拍下城中村的街头元素，让它们说出自己的故事
+          {roleConfig.role === '志愿者'
+            ? '用镜头记录下城中村的真实面貌，为更多人讲述这里的故事'
+            : roleConfig.role === '本地邻里'
+              ? '拍下你熟悉的街角巷尾，记录下正在变迁的生活痕迹'
+              : roleConfig.role === '城市访客'
+                ? '举起相机，探索这片藏在城市缝隙里的独特风景'
+                : '拍下城中村的街头元素，让它们说出自己的故事'}
         </p>
         {archives.length > 0 && (
           <Link
@@ -297,6 +310,9 @@ export default function ScannerPage() {
                           <span className="text-ink-black/50 text-sm">
                             #{String(scanResult.createdAt).slice(-6)}
                           </span>
+                          <span className={`ml-auto inline-block px-2 py-0.5 text-xs font-bold border-2 border-ink-black ${roleConfig.primaryColor}`}>
+                            {roleConfig.scannerAngleLabel}
+                          </span>
                         </div>
 
                         <h3 className="handwritten text-3xl text-ink-black mb-4">
@@ -306,7 +322,7 @@ export default function ScannerPage() {
                         <div className="bg-white border-3 border-ink-black p-4 mb-4">
                           <h4 className="font-bold text-ink-black mb-2 flex items-center gap-2">
                             <Sparkles size={16} className="text-neon-orange" />
-                            故事解读
+                            故事解读 · {roleConfig.scannerAngleLabel}
                           </h4>
                           <motion.p
                             className="text-ink-black/80 leading-relaxed text-sm"
